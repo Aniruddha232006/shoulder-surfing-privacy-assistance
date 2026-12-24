@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Shoulder Surfing Guard</string>
+    <string-array name="privacy_modes">
+        <item>Monitor only</item>
+        <item>Secure</item>
+        <item>Always cover</item>
+    </string-array>
+</resources>

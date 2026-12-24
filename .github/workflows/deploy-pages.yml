@@ -1,0 +1,131 @@
+name: Build downloads and deploy website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "website/**"
+      - "**.py"
+      - "requirements*.txt"
+      - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.9"
+          cache-provider: basic
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Run Android tests and build APK
+        working-directory: android
+        run: gradle testDebugUnitTest assembleDebug
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-download
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install app and packaging dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Run desktop tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Package Windows desktop app
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name ShoulderSurfingGuard --collect-all mediapipe app.py
+          if (!(Test-Path "dist\ShoulderSurfingGuard\ShoulderSurfingGuard.exe")) { throw "PyInstaller did not produce the Windows executable." }
+
+      - name: Zip Windows app
+        run: Compress-Archive -Path "dist\ShoulderSurfingGuard" -DestinationPath "shoulder-surfing-windows.zip" -CompressionLevel Optimal
+
+      - name: Upload Windows ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-download
+          path: shoulder-surfing-windows.zip
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: [build-android, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out website
+        uses: actions/checkout@v6
+
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: android-download
+          path: website/downloads
+
+      - name: Download Windows ZIP
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-download
+          path: website/downloads
+
+      - name: Name Android download
+        run: mv website/downloads/app-debug.apk website/downloads/shoulder-surfing-android.apk
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website and installers
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: website
+
+      - name: Publish GitHub Pages site
+        id: deployment
+        uses: actions/deploy-pages@v4
