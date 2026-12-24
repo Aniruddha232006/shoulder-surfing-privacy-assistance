@@ -12,5 +12,5 @@ build/
 dist/
 *.spec
 shoulder-surfing-windows.zip
-website/downloads/*.apk
-website/downloads/*.zip
+docs/downloads/*.apk
+docs/downloads/*.zip

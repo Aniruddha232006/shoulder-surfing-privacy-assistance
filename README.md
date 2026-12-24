@@ -82,9 +82,9 @@ warn before launch.
 
 ## Website and downloads
 
-The responsive static site is in [website/](website/). It describes the app,
+The responsive static site is in [docs/](docs/). It describes the app,
 privacy behavior, permissions, and limitations, with downloads for Windows and
-Android. The [GitHub Actions workflow](.github/workflows/deploy-pages.yml) runs
+Android. The [GitHub Actions workflow](.github/workflows/deploy.yml) runs
 desktop and Android tests, packages the Windows app, builds a debug APK, adds
 both downloads to the site, and deploys it to GitHub Pages on pushes to `main`.
 
